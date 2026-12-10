@@ -1,0 +1,52 @@
+name: Build WristVideo (SmartTube)
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Fetch SharedModules and MediaServiceCore (pinned to the SmartTube snapshot)
+        run: |
+          set -e
+          git clone --filter=blob:none --no-checkout https://github.com/yuliskov/SmartTube /tmp/upstream
+          SNAP=af4895196189ebe9e5f32c4a7ee27a51f2e29d58
+          for repo in SharedModules MediaServiceCore; do
+            PIN=$(git -C /tmp/upstream ls-tree "$SNAP" "$repo" | awk '{print $3}' || true)
+            rm -rf "$repo"
+            git clone --recurse-submodules "https://github.com/yuliskov/$repo.git" "$repo"
+            if [ -n "$PIN" ]; then
+              echo "Pinning $repo to $PIN"
+              git -C "$repo" checkout "$PIN" && git -C "$repo" submodule update --init --recursive || echo "Pin failed, using latest"
+            fi
+          done
+
+      - name: Build watch APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :wristvideo:assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WristVideo-SmartTube-debug-apk
+          path: wristvideo/build/outputs/apk/debug/*.apk
+
+      - name: Publish release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: smarttube-build-${{ github.run_number }}
+          name: WristVideo 2.0 (SmartTube) build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: wristvideo/build/outputs/apk/debug/*.apk

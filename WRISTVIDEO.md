@@ -1,0 +1,8 @@
+# WristVideo 2.0 — SmartTube backend prototype
+This is the supplied SmartTube source tree (af4895196189ebe9e5f32c4a7ee27a51f2e29d58) with a separate `wristvideo` Wear OS app module. Original MIT license retained. The watch app uses SmartTube's YouTubeServiceManager, ContentService and MediaItemService, rather than Google's public Data API. No personal API key settings remain.
+
+## Build
+The uploaded archive omitted the SharedModules and MediaServiceCore git submodules. Install Git, JDK 17 and Android Studio with Android SDK 35, plus any SDK/NDK versions requested by upstream. Run `bash setup-wristvideo.sh` on Linux/macOS or Git Bash on Windows. It clones the missing repositories (current branches, not pinned to the original commit), then invokes the included Gradle wrapper. Alternatively clone both repos manually into their matching empty directories and run `gradlew.bat :wristvideo:assembleDebug` on Windows. Open the root in Android Studio. The intended APK is `wristvideo/build/outputs/apk/debug/wristvideo-debug.apk`. Use wireless debugging and adb install to install it on the watch.
+
+## Limitations
+Not compiled or device tested. Upstream Gradle and native dependencies may need adjustments; current submodule versions may not match the snapshot. Search uses getSearchObserve(query, 0). Playback tries a progressive URL or HLS using Android VideoView, with embedded player fallback. This is not the full SmartTube DASH/SABR player, and many videos may not play. No sign-in, ad-blocking guarantee or background playback. Unofficial backend changes may break search or playback. Review dependencies before installing.
