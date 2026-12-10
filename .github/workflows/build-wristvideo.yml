@@ -43,10 +43,39 @@ jobs:
           name: WristVideo-SmartTube-debug-apk
           path: wristvideo/build/outputs/apk/debug/*.apk
 
+      - name: Push APK to the builds branch
+        run: |
+          set -e
+          mkdir /tmp/out && cp wristvideo/build/outputs/apk/debug/wristvideo-debug.apk /tmp/out/WristVideo-SmartTube.apk
+          cd /tmp/out
+          git init -q -b builds
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add WristVideo-SmartTube.apk
+          git commit -qm "APK from run ${{ github.run_number }} (${{ github.sha }})"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" builds
+
+      - name: Clean up empty releases
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/${{ github.repository }}/releases?per_page=100" --jq '.[] | select(.assets | length == 0) | "\(.id) \(.tag_name)"' |
+          while read id tag; do
+            gh api -X DELETE "repos/${{ github.repository }}/releases/$id" || true
+            gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$tag" || true
+          done
+
       - name: Publish release with APK
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: smarttube-build-${{ github.run_number }}
-          name: WristVideo 2.0 (SmartTube) build ${{ github.run_number }}
-          target_commitish: ${{ github.sha }}
-          files: wristvideo/build/outputs/apk/debug/*.apk
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG=smarttube-build-${{ github.run_number }}
+          for i in 1 2 3; do
+            gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1 || \
+              gh release create "$TAG" -R "${{ github.repository }}" --target "${{ github.sha }}" --title "WristVideo (SmartTube) build ${{ github.run_number }}" --notes "Debug build for Wear OS." || true
+            gh release upload "$TAG" /tmp/out/WristVideo-SmartTube.apk -R "${{ github.repository }}" --clobber && exit 0
+            sleep 20
+          done
+          exit 1
